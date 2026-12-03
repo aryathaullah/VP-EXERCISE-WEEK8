@@ -1,0 +1,50 @@
+// Database "akademik" — Mata Kuliah <-> Mahasiswa (many-to-many) lewat pivot tabel Kelas.
+// Nama tabel & kolom di database mengikuti soal, nama field di kode memakai camelCase.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// TABEL MATAKULIAH: id, nama, kode unik, nama dosen, link url image
+model MataKuliah {
+  id        Int     @id @default(autoincrement())
+  nama      String  @db.VarChar(100)
+  kode      String  @unique @db.VarChar(20)
+  namaDosen String  @map("nama_dosen") @db.VarChar(100)
+  imageUrl  String  @map("image_url")
+  kelas     Kelas[]
+
+  @@map("matakuliah")
+}
+
+/// TABEL MAHASISWA: id, nama, nim
+model Mahasiswa {
+  id    Int     @id @default(autoincrement())
+  nama  String  @db.VarChar(100)
+  nim   String  @unique @db.VarChar(20)
+  kelas Kelas[]
+
+  @@map("mahasiswa")
+}
+
+/// PIVOT TABEL KELAS: id, FK matakuliah_id, FK mahasiswa_id, tanggalKelas, jamKelas
+model Kelas {
+  id           Int      @id @default(autoincrement())
+  matakuliahId Int      @map("matakuliah_id")
+  mahasiswaId  Int      @map("mahasiswa_id")
+  tanggalKelas DateTime @db.Date
+  jamKelas     DateTime @db.Time(0)
+
+  matakuliah MataKuliah @relation(fields: [matakuliahId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  mahasiswa  Mahasiswa  @relation(fields: [mahasiswaId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  // Mahasiswa yang sama tidak boleh didaftarkan dua kali pada jadwal (tanggal + jam) yang sama
+  @@unique([matakuliahId, mahasiswaId, tanggalKelas, jamKelas], name: "jadwalUnik")
+  @@index([mahasiswaId])
+  @@map("kelas")
+}
